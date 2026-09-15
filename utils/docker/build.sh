@@ -45,8 +45,56 @@ fi
 # Keep each arch image a plain single-platform manifest without the unknown/unknown platform entry.
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 
-docker build --platform "${PLATFORM}" \
-  --build-arg ACR_CACHE_PREFIX="${ACR_CACHE_PREFIX}" \
-  --build-arg UBUNTU_MIRROR_PREFIX="${UBUNTU_MIRROR_PREFIX}" \
-  "${SECRET_ARGS[@]}" \
-  -t "$3" -f "Dockerfile.$2" .
+# docker build --platform "${PLATFORM}" \
+#   --build-arg ACR_CACHE_PREFIX="${ACR_CACHE_PREFIX}" \
+#   --build-arg UBUNTU_MIRROR_PREFIX="${UBUNTU_MIRROR_PREFIX}" \
+#   "${SECRET_ARGS[@]}" \
+#   -t "$3" -f "Dockerfile.$2" .
+
+# force two platforms
+PLATFORM="linux/amd64,linux/arm64"
+
+ACR_CACHE_PREFIX="playwright.azurecr.io/cached/"
+UBUNTU_MIRROR_PREFIX="azure."
+# both found in:
+#   .azure-pipelines/publish-docker.yml
+
+# from: https://unix.stackexchange.com/a/748634
+if docker buildx ls | grep -q "multi-platform-builder"; then
+  echo "Builder multi-platform-builder already exists."
+else
+  # Create the builder if it does not exist
+  docker buildx create --use --platform="${PLATFORM}" --name multi-platform-builder
+  echo "Builder multi-platform-builder created."
+fi
+docker buildx inspect --bootstrap
+
+S="\\"
+
+CMD="$(cat <<EOF
+
+docker buildx build --platform="${PLATFORM}" ${S}
+  --build-arg ACR_CACHE_PREFIX="${ACR_CACHE_PREFIX}" ${S}
+  --build-arg UBUNTU_MIRROR_PREFIX="${UBUNTU_MIRROR_PREFIX}" ${S}
+  "${SECRET_ARGS[@]}" ${S}
+  --push ${S}
+  --tag "${3}" -f "Dockerfile.${2}" .
+
+EOF
+)"
+
+printf '\n%s\n\n' "${CMD}"
+
+read -p "Press [Enter] key to continue..."
+
+eval "${CMD}"
+
+# 2. Build and LOAD only the native architecture into your local Docker
+# (Docker Desktop will automatically pick the platform matching your Mac)
+
+docker buildx build --load --tag "${3}" -f "Dockerfile.${2}" .
+# this way we don't have to do
+
+# docker pull monstersmart/playwright:v1.59.1-noble-just-chromium
+# to run locally
+# docker image ls

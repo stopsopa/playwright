@@ -43,10 +43,7 @@ COPY ./playwright-core.tar.gz /tmp/playwright-core.tar.gz
 RUN install -d -m 777 /ms-playwright /ms-playwright/.links && \
     mkdir /ms-playwright-agent && \
     cd /ms-playwright-agent && npm init -y && \
-    npm i /tmp/playwright-core.tar.gz && \
-    npm exec --no -- playwright-core mark-docker-image "${DOCKER_IMAGE_NAME_TEMPLATE}" && \
-    npm exec --no -- playwright-core install-deps && \
-    rm -rf /var/lib/apt/lists/*
+    npx playwright@v1.63.0 install chromium --with-deps
 
 # 3. Install each browser binary in its own layer for parallel pulling.
 # Note: installing chromium also installs chromium-headless-shell and ffmpeg.
