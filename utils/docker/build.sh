@@ -71,13 +71,22 @@ docker buildx inspect --bootstrap
 
 S="\\"
 
+# If NPMRC_SECRET is not set, SECRET_ARGS is empty.
+# Inlining "${SECRET_ARGS[@]}" directly into the heredoc would output an empty string argument (""),
+# which breaks docker buildx ("requires 1 argument").
+# Only include the secret flags and trailing line continuation if arguments exist.
+SECRET_ARGS_STR=""
+if [[ ${#SECRET_ARGS[@]} -gt 0 ]]; then
+  SECRET_ARGS_STR="  ${SECRET_ARGS[*]} ${S}
+"
+fi
+
 CMD="$(cat <<EOF
 
 docker buildx build --platform="${PLATFORM}" ${S}
   --build-arg ACR_CACHE_PREFIX="${ACR_CACHE_PREFIX}" ${S}
   --build-arg UBUNTU_MIRROR_PREFIX="${UBUNTU_MIRROR_PREFIX}" ${S}
-  "${SECRET_ARGS[@]}" ${S}
-  --push ${S}
+${SECRET_ARGS_STR}  --push ${S}
   --tag "${3}" -f "Dockerfile.${2}" .
 
 EOF
