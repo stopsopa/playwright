@@ -12,7 +12,10 @@ ENV LC_ALL=C.UTF-8
 
 # === INSTALL Node.js ===
 
+# SIMON COMMENT: Disable APT HTTP pipelining to prevent "400 Bad Request" errors
+# from Ubuntu archive mirrors during emulated cross-platform builds (e.g. linux/amd64 on Apple Silicon).
 RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=false \
+    echo 'Acquire::http::Pipeline-Depth "0";' > /etc/apt/apt.conf.d/99fix-bad-request && \
     find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) \
       -exec sed -i "s|http://archive.ubuntu.com|http://${UBUNTU_MIRROR_PREFIX}archive.ubuntu.com|g; s|http://ports.ubuntu.com|http://${UBUNTU_MIRROR_PREFIX}ports.ubuntu.com|g" {} + && \
     apt-get update && \
@@ -39,25 +42,20 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 #    The package should be built beforehand from tip-of-tree Playwright.
 COPY ./playwright-core.tar.gz /tmp/playwright-core.tar.gz
 
-# 2. Set up playwright-core and install all system dependencies in one layer.
+# SIMON COMMENT: Only install Chromium and its system dependencies
+# 2. Set up playwright-core and install chromium system dependencies in one layer.
 RUN install -d -m 777 /ms-playwright /ms-playwright/.links && \
     mkdir /ms-playwright-agent && \
     cd /ms-playwright-agent && npm init -y && \
-    npx playwright@v1.63.0 install chromium --with-deps
+    npm i /tmp/playwright-core.tar.gz && \
+    npm exec --no -- playwright-core mark-docker-image "${DOCKER_IMAGE_NAME_TEMPLATE}" && \
+    npm exec --no -- playwright-core install-deps chromium && \
+    rm -rf /var/lib/apt/lists/*
 
-# 3. Install each browser binary in its own layer for parallel pulling.
-# Note: installing chromium also installs chromium-headless-shell and ffmpeg.
+# 3. Install Chromium browser binary (also includes chromium-headless-shell and ffmpeg).
 RUN cd /ms-playwright-agent && \
     npm exec --no -- playwright-core install chromium && \
-    chmod -R 777 /ms-playwright/chromium-* /ms-playwright/chromium_headless_shell-* /ms-playwright/ffmpeg-*
-
-RUN cd /ms-playwright-agent && \
-    npm exec --no -- playwright-core install firefox && \
-    chmod -R 777 /ms-playwright/firefox-*
-
-RUN cd /ms-playwright-agent && \
-    npm exec --no -- playwright-core install webkit && \
     rm /tmp/playwright-core.tar.gz && \
     rm -rf /ms-playwright-agent && \
     rm -rf ~/.npm/ && \
-    chmod -R 777 /ms-playwright/webkit-*
+    chmod -R 777 /ms-playwright/chromium-* /ms-playwright/chromium_headless_shell-* /ms-playwright/ffmpeg-*

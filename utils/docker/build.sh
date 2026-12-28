@@ -54,10 +54,12 @@ export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 # force two platforms
 PLATFORM="linux/amd64,linux/arm64"
 
-ACR_CACHE_PREFIX="playwright.azurecr.io/cached/"
-UBUNTU_MIRROR_PREFIX="azure."
-# both found in:
-#   .azure-pipelines/publish-docker.yml
+# Default to empty so it pulls public Docker Hub images (ubuntu:noble) instead of private Azure registry
+ACR_CACHE_PREFIX="${ACR_CACHE_PREFIX:-}"
+UBUNTU_MIRROR_PREFIX="${UBUNTU_MIRROR_PREFIX:-}"
+# In Azure Pipelines these are set to:
+#   ACR_CACHE_PREFIX="playwright.azurecr.io/cached/"
+#   UBUNTU_MIRROR_PREFIX="azure."
 
 # from: https://unix.stackexchange.com/a/748634
 if docker buildx ls | grep -q "multi-platform-builder"; then
